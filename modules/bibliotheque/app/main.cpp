@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <format>
 #include <iostream>
+#include <ranges>
 #include <string>
 
 namespace bib = uin::bibliotheque;
@@ -91,24 +92,75 @@ namespace
         else if (choix == 2)
         {
             const std::string numero = texte("Numero d'inventaire : ");
-            biblio.ajouterExemplaire({numero, texte("ISBN : ")});
+            const std::string isbn = texte("ISBN : ");
+            if (!biblio.ouvrages().contains(isbn))
+            {
+                std::cout << "Refuse : aucun livre avec l'ISBN " << isbn
+                          << ". Il faut d'abord l'ajouter (choix 1).\n";
+                if (texte("L'ajouter maintenant ? (o/n) : ") == "o")
+                {
+                    executer(1, biblio, usagers);
+                    std::cout << "Livre ajoute. Refaites le choix 2.\n";
+                }
+                return;
+            }
+            biblio.ajouterExemplaire({numero, isbn});
         }
         else if (choix == 3)
         {
             const std::string numero = texte("Numero d'inventaire : ");
-            const std::string id = texte("Matricule ou ENS-001 : ");
+            const std::string id = texte("Matricule ou ID enseignant : ");
             const auto usager = usagers.find(id);
             if (usager == usagers.end())
             {
                 throw bib::ErreurBibliotheque{"Usager inconnu : " + id};
             }
             biblio.emprunter(numero, id, usager->second, lireDate());
+
+            // Le pret qu'on vient de creer est le dernier de la liste.
+            int enCours{0};
+            for (const bib::Emprunt& e : biblio.emprunts())
+            {
+                if (e.usager == id && !e.retour)
+                {
+                    ++enCours;
+                }
+            }
+            std::cout << std::format(
+                "Emprunt enregistre. A rendre au plus tard le {}.\n"
+                "Livres en cours : {}/{}\n",
+                biblio.emprunts().back().echeance().texte(), enCours,
+                bib::regleDe(usager->second)->quota());
         }
         else if (choix == 4)
         {
             const std::string numero = texte("Numero d'inventaire : ");
-            const int jours = biblio.rendre(numero, lireDate());
-            std::cout << std::format("Suspension : {} jour(s)\n", jours);
+            const bib::Date retour = lireDate();
+            const int retard = biblio.rendre(numero, retour);
+
+            // On cherche en partant du pret le plus recent.
+            for (const bib::Emprunt& e : biblio.emprunts() | std::views::reverse)
+            {
+                if (e.inventaire == numero && e.retour == retour)
+                {
+                    std::cout << std::format(
+                        "Livre rendu. Garde {} jour(s), date limite {}.\n",
+                        retour.joursDepuis(e.debut), e.echeance().texte());
+                    break;
+                }
+            }
+
+            if (retard == 0)
+            {
+                std::cout << "Aucun retard, aucune suspension.\n";
+            }
+            else
+            {
+                std::cout << std::format(
+                    "Retard : {0} jour(s). Suspension : {0} jour(s), "
+                    "jusqu'au {1}.\n",
+                    retard, retour.plusJours(retard).texte());
+            }
         }
         else if (choix == 5)
         {
