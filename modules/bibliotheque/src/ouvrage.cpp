@@ -9,6 +9,19 @@ namespace uin::bibliotheque
 {
     namespace
     {
+        // Vrai si chaque caractere est une lettre, un des signes permis,
+        // ou (si chiffres vaut true) un chiffre. Les accents sont acceptes.
+        bool seulement(const std::string& texte, const std::string& signes,
+                       bool chiffres)
+        {
+            return std::ranges::all_of(texte, [&](unsigned char c)
+            {
+                return std::isalpha(c) || c >= 128
+                    || (chiffres && std::isdigit(c))
+                    || signes.find(static_cast<char>(c)) != std::string::npos;
+            });
+        }
+
         std::string minuscules(std::string texte)
         {
             std::ranges::transform(texte, texte.begin(), [](unsigned char c)
@@ -38,6 +51,19 @@ namespace uin::bibliotheque
         verifierTexte(titre_, "Titre");
         verifierTexte(auteurs_, "Auteurs");
         verifierTexte(cote_, "Cote");
+
+        if (isbn_.find_first_not_of("0123456789-X ") != std::string::npos)
+        {
+            throw std::invalid_argument("ISBN : chiffres et tirets seulement");
+        }
+        if (!seulement(auteurs_, " -'.,", false))
+        {
+            throw std::invalid_argument("Auteurs : pas de chiffres ni de symboles");
+        }
+        if (!seulement(cote_, " -./", true))
+        {
+            throw std::invalid_argument("Cote : lettres, chiffres, - . / seulement");
+        }
 
         if (annee_ < 1400 || annee_ > 2100)
         {
