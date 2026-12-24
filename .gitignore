@@ -1,4 +1,3 @@
-
 # Repertoires de construction
 build/
 cmake-build-*/
@@ -17,3 +16,6 @@ compile_commands.json
 # Caches des outils
 .cache/
 .idea/
+
+b2info.json
+b2info.csv

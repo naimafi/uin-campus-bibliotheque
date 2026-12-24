@@ -1,4 +1,3 @@
-
 #include "uincampus/evaluation.hpp"
 
 #include <cassert>
@@ -159,5 +158,28 @@ namespace uin
     ) const
     {
         return std::format("Devoir {}", indice + 1);
+    }
+
+    // ---------- Fabrique ----------
+
+    std::unique_ptr<ModeEvaluation> creerModeEvaluation(
+        const ParametresEvaluation& p
+    )
+    {
+        switch (p.type)
+        {
+            case TypeEvaluation::ExamenSeul:
+                return std::make_unique<ExamenSeul>();
+
+            case TypeEvaluation::ControleContinuEtExamen:
+                return std::make_unique<ControleContinuEtExamen>(
+                    p.poidsControleContinu
+                );
+
+            case TypeEvaluation::MoyenneDesDevoirs:
+                return std::make_unique<MoyenneDesDevoirs>(p.nombreDevoirs);
+        }
+
+        throw std::invalid_argument("Type d'evaluation inconnu");
     }
 }

@@ -1,12 +1,13 @@
-
 #pragma once
 
+#include "uincampus/matricule.hpp"
 #include "uincampus/note.hpp"
 #include "uincampus/regles.hpp"
 #include "uincampus/ue.hpp"
 #include "uincampus/personne.hpp"
 
 #include <initializer_list>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,14 +16,14 @@ namespace uin
 {
     struct Identite
     {
-        std::string matricule;
+        Matricule matricule;
         std::string nom;
         std::string prenom;
     };
 
     struct ResultatUE
     {
-        UE ue;
+        std::shared_ptr<const UE> ue; // UE partagee, jamais nulle
         Note note;
     };
 
@@ -41,12 +42,13 @@ namespace uin
             return "Etudiant";
         }
 
-        [[nodiscard]] const std::string& matricule() const
+        [[nodiscard]] const Matricule& matricule() const
         {
             return matricule_;
         }
 
-        void enregistrerResultat(const UE& ue, Note note);
+        // Garantie forte. Leve std::invalid_argument si ue est nul.
+        void enregistrerResultat(std::shared_ptr<const UE> ue, Note note);
 
         [[nodiscard]] const std::vector<ResultatUE>& resultats() const
         {
@@ -66,8 +68,11 @@ namespace uin
 
         [[nodiscard]] Mention mention() const;
 
+        // A appeler seulement si aDesResultats().
+        [[nodiscard]] const ResultatUE& meilleurResultat() const;
+
     private:
-        std::string matricule_;
+        Matricule matricule_;
         std::vector<ResultatUE> resultats_;
     };
 }

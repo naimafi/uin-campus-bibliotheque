@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "uincampus/note.hpp"
@@ -12,6 +11,21 @@
 
 namespace uin
 {
+    enum class TypeEvaluation
+    {
+        ExamenSeul,
+        ControleContinuEtExamen,
+        MoyenneDesDevoirs
+    };
+
+    // Description complete d'un mode (pour le sauvegarder et le recreer).
+    struct ParametresEvaluation
+    {
+        TypeEvaluation type{TypeEvaluation::ExamenSeul};
+        double poidsControleContinu{0.4};
+        int nombreDevoirs{2};
+    };
+
     // Classe abstraite de base.
     // Idiome NVI : les fonctions publiques controlent le contrat.
     class ModeEvaluation
@@ -32,6 +46,8 @@ namespace uin
         [[nodiscard]] virtual std::string description() const = 0;
 
         [[nodiscard]] virtual std::unique_ptr<ModeEvaluation> cloner() const = 0;
+
+        [[nodiscard]] virtual ParametresEvaluation parametres() const = 0;
 
     protected:
         ModeEvaluation() = default;
@@ -68,6 +84,11 @@ namespace uin
 
         [[nodiscard]] std::unique_ptr<ModeEvaluation> cloner() const override;
 
+        [[nodiscard]] ParametresEvaluation parametres() const override
+        {
+            return {.type = TypeEvaluation::ExamenSeul};
+        }
+
     private:
         [[nodiscard]] double calculer(
             std::span<const Note> epreuves
@@ -99,6 +120,14 @@ namespace uin
         [[nodiscard]] std::string description() const override;
 
         [[nodiscard]] std::unique_ptr<ModeEvaluation> cloner() const override;
+
+        [[nodiscard]] ParametresEvaluation parametres() const override
+        {
+            return {
+                .type = TypeEvaluation::ControleContinuEtExamen,
+                .poidsControleContinu = poidsControleContinu_
+            };
+        }
 
     private:
         [[nodiscard]] double calculer(
@@ -132,6 +161,14 @@ namespace uin
 
         [[nodiscard]] std::unique_ptr<ModeEvaluation> cloner() const override;
 
+        [[nodiscard]] ParametresEvaluation parametres() const override
+        {
+            return {
+                .type = TypeEvaluation::MoyenneDesDevoirs,
+                .nombreDevoirs = static_cast<int>(nombreDevoirs_)
+            };
+        }
+
     private:
         [[nodiscard]] double calculer(
             std::span<const Note> epreuves
@@ -143,4 +180,9 @@ namespace uin
 
         std::size_t nombreDevoirs_;
     };
+
+    // Fabrique : recree un mode a partir de ses parametres.
+    [[nodiscard]] std::unique_ptr<ModeEvaluation> creerModeEvaluation(
+        const ParametresEvaluation& p
+    );
 }

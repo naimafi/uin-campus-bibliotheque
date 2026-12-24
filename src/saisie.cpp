@@ -1,50 +1,75 @@
-
 #include "uincampus/saisie.hpp"
-#include "uincampus/regles.hpp"
+#include "uincampus/erreurs.hpp"
 
+#include <algorithm>
+#include <format>
 #include <iostream>
 #include <sstream>
-#include <string>
-#include <algorithm>
-#include <stdexcept>
-#include <cmath>
 
 namespace uin
 {
-    std::string lireTexte(std::string_view invitation)
+    namespace
     {
-        std::string texte;
-
-        while (true)
+        std::string lireLigne(std::string_view invitation)
         {
             std::cout << invitation;
 
-            if (!std::getline(std::cin, texte))
+            std::string ligne;
+
+            if (!std::getline(std::cin, ligne))
             {
-                throw std::runtime_error("Erreur de lecture.");
+                throw SaisieInterrompue{};
             }
 
-            if (!texte.empty())
-            {
-                return texte;
-            }
-
-            std::cout << "La saisie ne peut pas etre vide.\n";
+            return ligne;
         }
+    }
+
+    std::optional<int> versEntier(std::string_view texte)
+    {
+        std::istringstream flux{std::string{texte}};
+
+        int valeur{};
+        char reste{};
+
+        if (!(flux >> valeur) || (flux >> reste))
+        {
+            return std::nullopt;
+        }
+
+        return valeur;
+    }
+
+    std::expected<double, std::string> versReel(std::string_view texte)
+    {
+        std::string copie{texte};
+        std::ranges::replace(copie, ',', '.');
+
+        std::istringstream flux{copie};
+
+        double valeur{};
+        char reste{};
+
+        if (!(flux >> valeur) || (flux >> reste))
+        {
+            return std::unexpected(std::format(
+                "\"{}\" n'est pas un nombre (ex. 12.5 ou 12,5)", texte
+            ));
+        }
+
+        return valeur;
+    }
+
+    std::string lireTexte(std::string_view invitation)
+    {
+        return lireLigne(invitation);
     }
 
     std::string lireTexteNonVide(std::string_view invitation)
     {
-        std::string ligne;
-
-        while (std::cin)
+        while (true)
         {
-            std::cout << invitation;
-
-            if (!std::getline(std::cin, ligne))
-            {
-                return {};
-            }
+            std::string ligne = lireLigne(invitation);
 
             if (ligne.find_first_not_of(" \t") != std::string::npos)
             {
@@ -53,8 +78,6 @@ namespace uin
 
             std::cout << "Ce champ est obligatoire.\n";
         }
-
-        return {};
     }
 
     int lireEntier(
@@ -63,66 +86,36 @@ namespace uin
         int maximum
     )
     {
-        std::string ligne;
-
         while (true)
         {
-            std::cout << invitation;
+            const std::optional<int> valeur =
+                versEntier(lireLigne(invitation));
 
-            if (!std::getline(std::cin, ligne))
+            if (valeur && *valeur >= minimum && *valeur <= maximum)
             {
-                throw std::runtime_error("Erreur de lecture.");
+                return *valeur;
             }
 
-            std::istringstream flux(ligne);
-
-            int valeur{};
-            char reste{};
-
-            if (flux >> valeur && !(flux >> reste)
-                && valeur >= minimum && valeur <= maximum)
-            {
-                return valeur;
-            }
-
-            std::cout << "Saisie invalide. Entrez un entier entre "
-                      << minimum << " et " << maximum << ".\n";
+            std::cout << std::format(
+                "Saisie invalide. Entrez un entier entre {} et {}.\n",
+                minimum, maximum
+            );
         }
     }
 
-    double lireNote(std::string_view invitation)
+    Note lireNote(std::string_view invitation)
     {
-        std::string ligne;
-
         while (true)
         {
-            std::cout << invitation;
+            const std::expected<Note, std::string> note =
+                versReel(lireLigne(invitation)).and_then(Note::essayer);
 
-            if (!std::getline(std::cin, ligne))
+            if (note)
             {
-                throw std::runtime_error("Erreur de lecture.");
+                return *note;
             }
 
-            std::replace(
-                ligne.begin(),
-                ligne.end(),
-                ',',
-                '.'
-            );
-
-            std::istringstream flux(ligne);
-
-            double note{};
-            char reste{};
-
-            if (flux >> note && !(flux >> reste)
-                && std::isfinite(note)
-                && estNoteValide(note))
-            {
-                return note;
-            }
-
-            std::cout << "Note invalide. Entrez une note entre 0 et 20.\n";
+            std::cout << note.error() << '\n';
         }
     }
 }

@@ -1,6 +1,6 @@
-
 #include "uincampus/etudiant.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <stdexcept>
 #include <utility>
@@ -17,12 +17,7 @@ namespace uin
         },
           matricule_{std::move(identite.matricule)}
     {
-        if (matricule_.empty())
-        {
-            throw std::invalid_argument(
-                "Etudiant : le matricule est obligatoire"
-            );
-        }
+        // Le format du matricule est verifie par la classe Matricule.
     }
 
     // Constructeur deleguant.
@@ -39,13 +34,20 @@ namespace uin
     }
 
     void Etudiant::enregistrerResultat(
-        const UE& ue,
+        std::shared_ptr<const UE> ue,
         Note note
     )
     {
+        if (!ue)
+        {
+            throw std::invalid_argument(
+                "Etudiant::enregistrerResultat : UE absente"
+            );
+        }
+
         for (ResultatUE& resultat : resultats_)
         {
-            if (resultat.ue.code() == ue.code())
+            if (resultat.ue->code() == ue->code())
             {
                 resultat.note = note;
                 return;
@@ -53,7 +55,7 @@ namespace uin
         }
 
         resultats_.push_back(
-            ResultatUE{.ue = ue, .note = note}
+            ResultatUE{.ue = std::move(ue), .note = note}
         );
     }
 
@@ -67,8 +69,8 @@ namespace uin
 
         for (const auto& [ue, note] : resultats_)
         {
-            sommePonderee += note.valeur() * ue.coefficient();
-            sommeCoefficients += ue.coefficient();
+            sommePonderee += note.valeur() * ue->coefficient();
+            sommeCoefficients += ue->coefficient();
         }
 
         return sommePonderee / sommeCoefficients;
@@ -82,7 +84,7 @@ namespace uin
         {
             if (note.estValidante())
             {
-                total += ue.credits();
+                total += ue->credits();
             }
         }
 
@@ -95,7 +97,7 @@ namespace uin
 
         for (const auto& resultat : resultats_)
         {
-            total += resultat.ue.credits();
+            total += resultat.ue->credits();
         }
 
         return total;
@@ -104,5 +106,15 @@ namespace uin
     Mention Etudiant::mention() const
     {
         return mentionPour(moyenne());
+    }
+
+    const ResultatUE& Etudiant::meilleurResultat() const
+    {
+        assert(aDesResultats() &&
+               "Etudiant::meilleurResultat() : aucun resultat");
+
+        return *std::ranges::max_element(
+            resultats_, {}, &ResultatUE::note
+        );
     }
 }

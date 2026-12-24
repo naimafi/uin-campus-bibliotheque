@@ -1,7 +1,7 @@
-
 #include "uincampus/calculs.hpp"
 
 #include <cassert>
+#include <cmath>
 
 namespace uin
 {
@@ -51,5 +51,10 @@ namespace uin
     std::span<const double> vue(const TableauDynamique& tableau)
     {
         return {tableau.donnees, tableau.taille};
+    }
+
+    double arrondir(double valeur)
+    {
+        return std::round(valeur * 100.0) / 100.0;
     }
 }

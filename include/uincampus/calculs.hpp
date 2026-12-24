@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <cstddef>
@@ -20,4 +19,7 @@ namespace uin
     double& element(TableauDynamique& tableau, std::size_t indice);
 
     std::span<const double> vue(const TableauDynamique& tableau);
+
+    // Arrondi au centieme.
+    [[nodiscard]] double arrondir(double valeur);
 }

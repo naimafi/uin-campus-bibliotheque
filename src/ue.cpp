@@ -1,4 +1,3 @@
-
 #include "uincampus/ue.hpp"
 
 #include <format>
@@ -7,17 +6,33 @@
 
 namespace uin
 {
+    namespace
+    {
+        // Un seul objet ExamenSeul partage par toutes les UE sans mode.
+        const std::shared_ptr<const ModeEvaluation>& examenSeulParDefaut()
+        {
+            static const std::shared_ptr<const ModeEvaluation> mode =
+                std::make_shared<const ExamenSeul>();
+
+            return mode;
+        }
+    }
+
     // Constructeur principal.
     UE::UE(
         std::string code,
         std::string intitule,
         int credits,
-        double coefficient
+        double coefficient,
+        std::shared_ptr<const ModeEvaluation> evaluation
     )
         : code_{std::move(code)},
           intitule_{std::move(intitule)},
           credits_{credits},
-          coefficient_{coefficient}
+          coefficient_{coefficient},
+          evaluation_{
+              evaluation ? std::move(evaluation) : examenSeulParDefaut()
+          }
     {
         if (code_.empty())
         {

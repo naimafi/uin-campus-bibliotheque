@@ -60,6 +60,10 @@ add_library(uincampus_core
     src/enseignant.cpp
     src/administratif.cpp
     src/evaluation.cpp
+    src/matricule.cpp
+    src/promotion.cpp
+    src/semestre.cpp
+    src/persistence.cpp
 )
 
 target_include_directories(uincampus_core
