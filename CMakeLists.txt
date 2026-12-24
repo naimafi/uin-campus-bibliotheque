@@ -91,3 +91,5 @@ target_link_libraries(uin-campus
         uincampus_core
         uincampus_options
 )
+
+add_subdirectory(modules/bibliotheque)
