@@ -6,7 +6,6 @@ Ce module gère la bibliothèque universitaire : ouvrages, exemplaires, emprunts
 
 - Naïma : règles d’emprunt, emprunts et retours
 - Latifa : sauvegarde, menu et tests
-- Sakina : dates, ouvrages et emplaires
 
 ## Prérequis
 
@@ -78,5 +77,5 @@ Un jour de retard donne un jour de suspension, à partir de la date du retour.
 
 ## Limites connues
 
-- Un seul enseignant est connu : le responsable du campus (`ENS-001`).
+- Les données du campus contiennent un seul enseignant, le responsable (`ENS-001`).
 - Pas de réservation, de prolongation ni d’annulation.
