@@ -4,9 +4,18 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <iostream>
 #include <ranges>
 #include <string>
+
+// La saisie cachee n'est pas la meme sous Windows et sous Linux.
+#ifdef _WIN32
+#include <conio.h>
+#else
+#include <termios.h>
+#include <unistd.h>
+#endif
 
 namespace bib = uin::bibliotheque;
 
@@ -44,6 +53,20 @@ namespace
             {
                 std::cout << e.what() << '\n';
             }
+        }
+    }
+
+    // Retour et retards : on ne peut pas constater un jour qui n'est pas arrive.
+    bib::Date lireDatePassee()
+    {
+        while (true)
+        {
+            const bib::Date date = lireDate();
+            if (date <= bib::Date::aujourdHui())
+            {
+                return date;
+            }
+            std::cout << "Refuse : ce jour n'est pas encore arrive.\n";
         }
     }
 
@@ -203,7 +226,9 @@ namespace
             throw bib::ErreurBibliotheque{"Quota atteint pour " + id};
         }
 
-        const bib::Date jour = lireDate();
+        // La date d'emprunt est toujours celle du jour (pas de reservation).
+        const bib::Date jour = bib::Date::aujourdHui();
+        std::cout << "Date d'emprunt : " << jour << '\n';
         if (const auto fin = biblio.suspenduJusquau(id); fin && jour < *fin)
         {
             throw bib::ErreurBibliotheque{
@@ -251,7 +276,7 @@ namespace
             }
         });
 
-        const bib::Date retour = lireDate();
+        const bib::Date retour = lireDatePassee();
         const int retard = biblio.rendre(numero, retour);
 
         // On cherche en partant du pret le plus recent.
@@ -309,7 +334,7 @@ namespace
         }
         else
         {
-            const bib::Date jour = lireDate();
+            const bib::Date jour = lireDatePassee();
             const auto retards = biblio.retards(jour);
             for (const bib::Emprunt& e : retards)
             {
@@ -322,6 +347,127 @@ namespace
                 std::cout << "Aucun retard.\n";
             }
         }
+    }
+}
+
+namespace
+{
+    // Lit un mot de passe sans rien afficher.
+    std::string lireMotDePasse(const std::string& invitation)
+    {
+        std::cout << invitation << std::flush;
+        std::string mot;
+
+#ifdef _WIN32
+        while (true)
+        {
+            const int c = _getch();
+            if (c == '\r' || c == '\n')
+            {
+                break;
+            }
+            if (c == 3 || c == 26 || c == EOF) // Ctrl+C, Ctrl+Z
+            {
+                throw uin::SaisieInterrompue{};
+            }
+            if (c == 0 || c == 224) // touches speciales (fleches...)
+            {
+                _getch();
+            }
+            else if (c == '\b')
+            {
+                if (!mot.empty())
+                {
+                    mot.pop_back();
+                }
+            }
+            else
+            {
+                mot += static_cast<char>(c);
+            }
+        }
+#else
+        termios ancien{};
+        const bool terminal = tcgetattr(STDIN_FILENO, &ancien) == 0;
+        if (terminal)
+        {
+            termios cache = ancien;
+            cache.c_lflag &= ~static_cast<tcflag_t>(ECHO);
+            tcsetattr(STDIN_FILENO, TCSANOW, &cache);
+        }
+        const bool lu = static_cast<bool>(std::getline(std::cin, mot));
+        if (terminal)
+        {
+            tcsetattr(STDIN_FILENO, TCSANOW, &ancien);
+        }
+        if (!lu)
+        {
+            throw uin::SaisieInterrompue{};
+        }
+#endif
+        std::cout << '\n';
+        return mot;
+    }
+
+    // On garde une empreinte du mot de passe, pas le mot de passe lui-meme.
+    // Protection simple (FNV-1a), pas une securite professionnelle.
+    std::string empreinte(const std::string& mot)
+    {
+        unsigned long long h{14695981039346656037ULL};
+        for (unsigned char c : "uin-bibliotheque:" + mot)
+        {
+            h ^= c;
+            h *= 1099511628211ULL;
+        }
+        return std::to_string(h);
+    }
+
+    // Cree le mot de passe la premiere fois, puis le demande (3 essais).
+    bool verifierAcces()
+    {
+        const std::filesystem::path fichier{"motdepasse.txt"};
+
+        if (!std::filesystem::exists(fichier))
+        {
+            std::cout << "Premiere utilisation : choisissez un mot de passe.\n";
+            while (true)
+            {
+                const std::string premier =
+                    lireMotDePasse("Nouveau mot de passe (4 caracteres min.) : ");
+                if (premier.size() < 4)
+                {
+                    std::cout << "Trop court.\n";
+                    continue;
+                }
+                if (lireMotDePasse("Confirmez : ") != premier)
+                {
+                    std::cout << "Les deux saisies sont differentes.\n";
+                    continue;
+                }
+                std::ofstream flux{fichier};
+                flux << empreinte(premier) << '\n';
+                flux.close();
+                if (!flux)
+                {
+                    throw bib::ErreurBibliotheque{"Ecriture impossible"};
+                }
+                return true;
+            }
+        }
+
+        std::ifstream flux{fichier};
+        std::string attendu;
+        flux >> attendu;
+
+        for (int essai = 1; essai <= 3; ++essai)
+        {
+            if (empreinte(lireMotDePasse("Mot de passe : ")) == attendu)
+            {
+                return true;
+            }
+            std::cout << "Mot de passe incorrect (" << essai << "/3).\n";
+        }
+        return false;
     }
 }
 
@@ -357,7 +503,13 @@ int main(int argc, char* argv[])
 
     try
     {
-        const bib::Usagers usagers = usagersDuCampus(campus);
+        if (!verifierAcces())
+        {
+            std::cerr << "Acces refuse.\n";
+            return EXIT_FAILURE;
+        }
+
+        bib::Usagers usagers = usagersDuCampus(campus);
         bib::Bibliotheque biblio = std::filesystem::exists(donnees)
             ? bib::charger(donnees, usagers)
             : bib::Bibliotheque{};

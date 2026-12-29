@@ -45,6 +45,17 @@ namespace uin::bibliotheque
             throw ErreurBibliotheque{"Quota atteint pour " + usager};
         }
 
+        // Un usager ne peut pas avoir deux copies du meme livre.
+        for (const Emprunt& e : emprunts_)
+        {
+            if (e.usager == usager && !e.retour &&
+                exemplaires_.at(e.inventaire).isbn() == it->second.isbn())
+            {
+                throw ErreurBibliotheque{
+                    usager + " a deja un exemplaire de ce livre"};
+            }
+        }
+
         if (const auto fin = suspenduJusquau(usager); fin && jour < *fin)
         {
             throw ErreurBibliotheque{
