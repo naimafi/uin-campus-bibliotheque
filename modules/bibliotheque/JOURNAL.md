@@ -43,4 +43,4 @@ Envoi du journal et du rapport.
 
 ## Outil utilisé
 
-Assistant Claude : aide au code, aux explications.
+Assistant Claude : aide au code et aux explications.
