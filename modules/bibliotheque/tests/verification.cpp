@@ -39,15 +39,21 @@ int main()
 
     bib::Bibliotheque b;
     b.ajouterOuvrage({"111", "Le C++", "Stroustrup", 2013, "INF-1"});
-    for (const char* n : {"E1", "E2", "E3", "E4"})
-    {
-        b.ajouterExemplaire({n, "111"});
-    }
+    b.ajouterOuvrage({"222", "Algorithmes", "Cormen", 2009, "INF-2"});
+    b.ajouterOuvrage({"333", "Reseaux", "Tanenbaum", 2010, "INF-3"});
+    b.ajouterOuvrage({"444", "Bases de donnees", "Gardarin", 2003, "INF-4"});
+    b.ajouterExemplaire({"E1", "111"});
+    b.ajouterExemplaire({"E2", "222"});
+    b.ajouterExemplaire({"E3", "333"});
+    b.ajouterExemplaire({"E4", "444"});
+    b.ajouterExemplaire({"E5", "111"});
     for (const char* n : {"E1", "E2", "E3"})
     {
         b.emprunter(n, "A", type, jour);
     }
 
+    verifier("deuxieme copie du meme livre refusee",
+             refuse([&] { b.emprunter("E5", "A", type, jour); }));
     verifier("emprunt au-dela du quota refuse",
              refuse([&] { b.emprunter("E4", "A", type, jour); }));
     verifier("retour d'un exemplaire non emprunte refuse",
@@ -62,7 +68,8 @@ int main()
     bib::sauvegarder(b, f);
     const bib::Bibliotheque relu = bib::charger(f, {{"A", type}});
     verifier("aller-retour avec un pret en cours",
-             relu.emprunts().size() == 3 && relu.disponibles("111") == 3);
+             relu.emprunts().size() == 3 && relu.disponibles("111") == 2
+                 && relu.disponibles("333") == 0);
     verifier("usager inconnu refuse au chargement",
              refuse([&] { (void)bib::charger(f, {}); }));
     std::filesystem::remove(f);
